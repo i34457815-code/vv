@@ -3023,8 +3023,52 @@
         ctx.font = `400 ${6.30 * S}px 'PDF_LiberationSerif', Tinos, 'Times New Roman', serif`;
         ctx.fillText(document.getElementById('fieldNameEn').innerText.trim(), cx(132.7), cy(618.8));
 
+        // Render DOB preserving per-span fonts (.front-dob, .num, .serif)
+        (function drawDobField(el, x, y) {
+          const sizePx = 6.30 * S;
+          const fontDeva = `400 ${sizePx}px 'Noto Sans Devanagari', 'Mangal', 'Nirmala UI', sans-serif`;
+          const fontSerif = `400 ${sizePx}px 'PDF_LiberationSerif', 'Tinos', 'Times New Roman', serif`;
+          const fontNum = `400 ${sizePx}px 'PDF_NotoSerifTamil', 'Noto Sans', Arial, sans-serif`;
+          let curX = x;
+
+          function drawRun(text, font) {
+            if (!text) return;
+            ctx.font = font;
+            ctx.fillText(text, curX, y);
+            curX += ctx.measureText(text).width;
+          }
+
+          function walk(node, inheritedFont) {
+            if (node.nodeType === Node.TEXT_NODE) {
+              const txt = node.nodeValue.replace(/\s+/g, ' ');
+              if (!txt) return;
+              if (inheritedFont) {
+                drawRun(txt, inheritedFont);
+              } else {
+                const parts = txt.split(/(DOB|:\s*[0-9/\-]+|[0-9/]+|:)/g);
+                for (const part of parts) {
+                  if (!part) continue;
+                  if (part === 'DOB') drawRun(part, fontSerif);
+                  else if (/^[:0-9/\-\s]+$/.test(part) && /[:0-9/]/.test(part)) drawRun(part, fontNum);
+                  else drawRun(part, fontDeva);
+                }
+              }
+              return;
+            }
+            if (node.nodeType === Node.ELEMENT_NODE) {
+              let nextFont = inheritedFont;
+              if (node.classList.contains('serif')) nextFont = fontSerif;
+              else if (node.classList.contains('num')) nextFont = fontNum;
+              for (const child of node.childNodes) {
+                walk(child, nextFont);
+              }
+            }
+          }
+
+          walk(el, null);
+        })(document.getElementById('fieldDob'), cx(132.7), cy(629.5));
+
         ctx.font = `400 ${6.30 * S}px 'Noto Sans Devanagari', 'PDF_LiberationSerif', sans-serif`;
-        ctx.fillText(document.getElementById('fieldDob').innerText.trim(), cx(132.7), cy(629.5));
         ctx.fillText(document.getElementById('fieldGender').innerText.trim(), cx(132.7), cy(639.5));
 
         // Front Aadhaar No (Bold)
