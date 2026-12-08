@@ -388,20 +388,20 @@
       display: none !important;
     }
     body.mode-old .photo-upload-wrap {
-      left: 3.1%;
+      left: 4.6%;
       top: 23.5%;
       width: 10.1%;
       height: 38.5%;
     }
     body.mode-old .front-name-hi {
-      left: 14.8%;
+      left: 16.3%;
       top: 23.6%;
       font-size: 7.2pt;
       font-weight: 400;
       line-height: 1.18;
     }
     body.mode-old .front-name-en {
-      left: 14.8%;
+      left: 16.3%;
       top: 29.8%;
       font-family: 'Arimo', Arial, Helvetica, sans-serif;
       font-size: 7.0pt;
@@ -409,7 +409,7 @@
       line-height: 1.18;
     }
     body.mode-old .front-dob {
-      left: 14.8%;
+      left: 16.3%;
       top: 36.2%;
       font-size: 6.8pt;
       font-weight: 400;
@@ -422,14 +422,14 @@
       font-family: 'Arimo', Arial, Helvetica, sans-serif;
     }
     body.mode-old .front-gender {
-      left: 14.8%;
+      left: 16.3%;
       top: 42.6%;
       font-size: 6.8pt;
       font-weight: 400;
       line-height: 1.18;
     }
     body.mode-old .qr-wrap {
-      left: 37.6%;
+      left: 38.0%;
       top: 50.0%;
       width: 10.2%;
       height: 31.8%;
@@ -438,16 +438,16 @@
       image-rendering: pixelated;
     }
     body.mode-old .front-aadhaar {
-      left: 13.87%;
+      left: 15.3%;
       top: 83.2%;
       font-family: 'PDF_LiberationSansBold', 'Arimo', Arial, sans-serif;
       font-size: 10.2pt;
       font-weight: 700;
     }
     body.mode-old .back-address-wrap {
-      left: 51.3%;
+      left: 52.8%;
       top: 22.4%;
-      width: 47.9%;
+      width: 45.6%;
       flex-direction: row;
       gap: 8pt;
       align-items: flex-start;
@@ -3750,7 +3750,7 @@
         await new Promise((resolve) => {
           const pImg = new Image();
           pImg.onload = () => {
-            const bx = isOld ? cx(64.5) : cx(72.4);
+            const bx = isOld ? cx(72.2) : cx(72.4);
             const by = cy(607.8);
             const bw = (isOld ? 52.0 : 51.4) * S;
             const bh = (isOld ? 63.5 : 63.0) * S;
@@ -3777,7 +3777,7 @@
             ctx.save();
             ctx.imageSmoothingEnabled = false;
             if (isOld) {
-              ctx.drawImage(qImg, cx(242.3), cy(651.5), 52.5 * S, 52.5 * S);
+              ctx.drawImage(qImg, cx(244.4), cy(651.5), 52.5 * S, 52.5 * S);
             } else {
               ctx.drawImage(qImg, cx(461.4), cy(601.6), 97.1 * S, 97.1 * S);
             }
@@ -3809,7 +3809,7 @@
           ctx.restore();
         }
 
-        const frontTextX = isOld ? cx(125.3) : cx(132.7);
+        const frontTextX = isOld ? cx(132.5) : cx(132.7);
         const enFontFamily = isOld ? "'Arimo', Arial, Helvetica, sans-serif" : "'PDF_LiberationSerif', 'Tinos', 'Times New Roman', serif";
         const numFontFamily = isOld ? "'Arimo', Arial, Helvetica, sans-serif" : "'PDF_NotoSerifTamil', 'Noto Sans', Arial, sans-serif";
         const aadhaarFontFamily = isOld ? "'PDF_LiberationSansBold', 'Arimo', Arial, sans-serif" : "'PDF_NotoSerifTamil', 'Noto Sans', Arial, sans-serif";
@@ -3874,7 +3874,7 @@
         // Front Aadhaar No (Bold)
         ctx.textAlign = 'center';
         ctx.font = `700 ${(isOld ? 10.20 : 11.02) * S}px ${aadhaarFontFamily}`;
-        ctx.fillText(document.getElementById('frontAadhaar').innerText.trim(), cx(170.0), cy(isOld ? 706.3 : 706.0));
+        ctx.fillText(document.getElementById('frontAadhaar').innerText.trim(), cx(isOld ? 177.4 : 170.0), cy(isOld ? 706.3 : 706.0));
 
         // Back Address (Hindi + English)
         ctx.textAlign = 'left';
@@ -3904,12 +3904,12 @@
           // Two-column side-by-side address (row-wise wider layout matching reference)
           drawWrappedLines(
             document.getElementById('fieldAddrHi').innerText,
-            cx(313.0), cy(606.0), 112.0 * S, 8.10 * 1.28 * S,
+            cx(320.7), cy(606.0), 108.0 * S, 8.10 * 1.28 * S,
             `400 ${8.10 * S}px 'Noto Sans Devanagari', Mangal, sans-serif`
           );
           drawWrappedLines(
             document.getElementById('fieldAddrEn').innerText,
-            cx(431.0), cy(606.0), 129.0 * S, 8.00 * 1.28 * S,
+            cx(436.0), cy(606.0), 124.0 * S, 8.00 * 1.28 * S,
             `400 ${8.00 * S}px ${enFontFamily}`
           );
           // Back Aadhaar No centered above red line
