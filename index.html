@@ -3251,7 +3251,7 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    const PIN_CACHE_KEY = 'aadhaar_pin_subdist_cache_v1';
+    const PIN_CACHE_KEY = 'aadhaar_pin_subdist_cache_v2';
     const pinSubdistCache = {};
     const pinInFlight = {};
     try {
@@ -3259,21 +3259,70 @@
       if (savedPins && typeof savedPins === 'object') Object.assign(pinSubdistCache, savedPins);
     } catch (e) {}
 
-    function pickBestSubdist(postOffices, addrLower) {
+    function cleanAdminName(s) {
+      return String(s || '')
+        .replace(/\s+(Tehsil|Tahsil|Taluk|Taluka|Sub-?District|Subdivision|Block|Mandal|S\.?O\.?|B\.?O\.?|H\.?O\.?)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function isValidSubdistVal(val, distName) {
+      if (!val || /^(na|n\/a|null|undefined|-)$/i.test(val)) return false;
+      if (distName && val.toLowerCase() === distName.toLowerCase()) return false;
+      return true;
+    }
+
+    function pickBestSubdistFromPostal(postOffices, addrLower) {
       if (!Array.isArray(postOffices) || postOffices.length === 0) return '';
-      let best = postOffices[0];
-      if (addrLower) {
-        for (const p of postOffices) {
-          const pName = (p && p.Name) ? String(p.Name).toLowerCase() : '';
-          if (pName && addrLower.includes(pName)) { best = p; break; }
+      const distName = cleanAdminName(postOffices[0] && postOffices[0].District);
+      const ordered = [...postOffices].sort((a, b) => {
+        const aMatch = addrLower && a.Name && addrLower.includes(String(a.Name).toLowerCase()) ? 1 : 0;
+        const bMatch = addrLower && b.Name && addrLower.includes(String(b.Name).toLowerCase()) ? 1 : 0;
+        if (aMatch !== bMatch) return bMatch - aMatch;
+        const aSo = /sub post office/i.test(a.BranchType || '') ? 1 : 0;
+        const bSo = /sub post office/i.test(b.BranchType || '') ? 1 : 0;
+        return bSo - aSo;
+      });
+      for (const field of ['Taluk', 'SubDistrict', 'Block']) {
+        for (const p of ordered) {
+          const val = cleanAdminName(p && p[field]);
+          if (isValidSubdistVal(val, distName)) return val;
         }
       }
-      const candidates = [best.Block, best.Taluk, best.SubDistrict, best.Division, best.Name];
-      for (const c of candidates) {
-        const val = c ? String(c).trim() : '';
-        if (val && !/^(na|n\/a|null|undefined|-)$/i.test(val)) return val;
+      for (const p of ordered) {
+        if (/sub post office/i.test(p.BranchType || '')) {
+          const val = cleanAdminName(p && p.Name);
+          if (isValidSubdistVal(val, distName)) return val;
+        }
       }
       return '';
+    }
+
+    function pickBestSubdistFromNominatim(items) {
+      if (!Array.isArray(items) || items.length === 0) return '';
+      for (const item of items) {
+        const a = item && item.address;
+        if (!a) continue;
+        const distName = cleanAdminName(a.state_district || a.district || '');
+        const raw = a.county || a.subdistrict || a.town || '';
+        const val = cleanAdminName(raw);
+        if (isValidSubdistVal(val, distName)) return val;
+      }
+      return '';
+    }
+
+    async function fetchJsonFast(url, timeoutMs = 4500) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      try {
+        const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+        if (!resp.ok) return null;
+        return await resp.json();
+      } catch (e) {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     }
 
     async function fetchPinSubdistFromInternet(pc, addrText) {
@@ -3281,33 +3330,29 @@
       if (pinSubdistCache[pc] || pinInFlight[pc]) return;
       pinInFlight[pc] = true;
       const addrLower = (addrText || '').toLowerCase();
-      const endpoints = [
-        `https://api.postalpincode.in/pincode/${pc}`,
-        `https://searchpincode.in/api/pincode/${pc}`
-      ];
       try {
-        for (const url of endpoints) {
-          try {
-            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
-            const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
-            if (timer) clearTimeout(timer);
-            if (!resp.ok) continue;
-            const json = await resp.json();
-            const entry = Array.isArray(json) ? json[0] : json;
-            if (entry && entry.Status === 'Success' && Array.isArray(entry.PostOffice) && entry.PostOffice.length > 0) {
-              const detected = pickBestSubdist(entry.PostOffice, addrLower);
-              if (detected) {
-                pinSubdistCache[pc] = detected;
-                try { localStorage.setItem(PIN_CACHE_KEY, JSON.stringify(pinSubdistCache)); } catch (e) {}
-                if (cardMode === 'old') {
-                  updateQrCode();
-                  showStatus(`Sub-Dist: ${detected} (${pc})`);
-                }
-                return;
-              }
+        const [nomData, postData1, postData2] = await Promise.all([
+          fetchJsonFast(`https://nominatim.openstreetmap.org/search?postalcode=${pc}&countrycodes=in&format=json&addressdetails=1&limit=3`),
+          fetchJsonFast(`https://api.postalpincode.in/pincode/${pc}`),
+          fetchJsonFast(`https://searchpincode.in/api/pincode/${pc}`)
+        ]);
+        let detected = pickBestSubdistFromNominatim(nomData);
+        if (!detected) {
+          for (const pd of [postData1, postData2]) {
+            const entry = Array.isArray(pd) ? pd[0] : pd;
+            if (entry && entry.Status === 'Success' && Array.isArray(entry.PostOffice)) {
+              detected = pickBestSubdistFromPostal(entry.PostOffice, addrLower);
+              if (detected) break;
             }
-          } catch (innerErr) {}
+          }
+        }
+        if (detected) {
+          pinSubdistCache[pc] = detected;
+          try { localStorage.setItem(PIN_CACHE_KEY, JSON.stringify(pinSubdistCache)); } catch (e) {}
+          if (cardMode === 'old') {
+            updateQrCode();
+            showStatus(`Sub-Dist: ${detected} (${pc})`);
+          }
         }
       } finally {
         delete pinInFlight[pc];
